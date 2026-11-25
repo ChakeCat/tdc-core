@@ -247,8 +247,8 @@ final class PanelLayout {
             {k(8, "1"), k(9, "2"), k(10, "3"), k(11, "4"), k(12, "5"), k(13, "6"), k(14, "7"), k(15, "8"), k(16, "9"), k(7, "0"), k(67, "⌫", 1.4f)},
             {k(45, "Q"), k(51, "W"), k(33, "E"), k(46, "R"), k(48, "T"), k(53, "Y"), k(49, "U"), k(37, "I"), k(43, "O"), k(44, "P")},
             {k(29, "A"), k(47, "S"), k(32, "D"), k(34, "F"), k(35, "G"), k(36, "H"), k(38, "J"), k(39, "K"), k(40, "L"), k(66, "Enter", 1.6f)},
-            {k(59, "Shift", 1.6f), k(54, "Z"), k(52, "X"), k(31, "C"), k(50, "V"), k(30, "B"), k(42, "N"), k(41, "M"), k(55, ","), k(56, "."), k(19, "↑")},
-            {k(76, "/"), k(62, "Space", 5), k(21, "←"), k(20, "↓"), k(22, "→")}
+            {k(59, "Shift", 1.6f), k(54, "Z"), k(52, "X"), k(31, "C"), k(50, "V"), k(30, "B"), k(42, "N"), k(41, "M"), k(55, ","), k(56, "."), k(76, "/")},
+            {k(62, "Space")}
     };
 
     private static final KeySpec[] MODIFIERS = {
@@ -308,19 +308,19 @@ final class PanelLayout {
         PanelLayout build(int mode, int requestedPage, boolean imeVisible, boolean singleScreen, boolean hasGamepad) {
             float available = width - MARGIN * 2;
             float icon = Math.max(headerTarget, 2 * 14f * fontScale + 12f);
-            float optionWidth = !singleScreen ? Math.max(110, 7 * 14f * fontScale + 12) : 0;
-            float controls = optionWidth + (mode != 1 && !singleScreen ? headerTarget + gap : 0);
+            float pickerWidth = mode == 1 ? 0 : Math.max(110, 7 * 14f * fontScale + 12) + gap;
+            float controls = singleScreen ? 0 : headerTarget + pickerWidth;
             if (available < (hasGamepad ? 3 : 2) * (icon + gap) + 50 || height < MARGIN * 2 + headerTarget)
                 return new PanelLayout(this);
             float right = width - MARGIN;
-            if (hasGamepad) {
-                gamepad = new Rect(right - icon, MARGIN, right, MARGIN + headerTarget);
-                right = gamepad.left - gap;
-            }
             exit = new Rect(right - icon, MARGIN, right, MARGIN + headerTarget);
             right = exit.left - gap;
             settings = new Rect(right - icon, MARGIN, right, MARGIN + headerTarget);
             right = settings.left - gap;
+            if (hasGamepad) {
+                gamepad = new Rect(right - icon, MARGIN, right, MARGIN + headerTarget);
+                right = gamepad.left - gap;
+            }
             boolean inlineTabs = variant == Variant.WIDE_SHORT &&
                     right - MARGIN >= 104 + 2 * (icon + gap) + controls + gap * 2;
             boolean inlineOption = right - MARGIN >= 104 + gap + controls;
@@ -331,11 +331,9 @@ final class PanelLayout {
             if (controls > 0) {
                 float end = inlineOption ? right : width - MARGIN;
                 float left = inlineOption ? end - controls : MARGIN;
-                if (mode != 1) {
-                    imeButton = new Rect(left, controlY, left + headerTarget, controlY + headerTarget);
-                    left = imeButton.right + gap;
-                }
-                option = new Rect(left, controlY, end, controlY + headerTarget);
+                imeButton = new Rect(left, controlY, left + headerTarget, controlY + headerTarget);
+                if (mode != 1)
+                    option = new Rect(imeButton.right + gap, controlY, end, controlY + headerTarget);
                 if (inlineOption)
                     right = end - controls - gap;
                 else
@@ -357,11 +355,12 @@ final class PanelLayout {
                 return new PanelLayout(this);
             }
             if (mode == 1 && bottom - top >= headerTarget) {
-                float sheetWidth = 36;
+                float sheetWidth = 48;
+                float sheetHeight = Math.min(40, headerTarget);
                 float center = width / 2;
-                sheets = new Rect[] {new Rect(center - sheetWidth, bottom - 32, center, bottom),
-                        new Rect(center, bottom - 32, center + sheetWidth, bottom)};
-                bottom -= 32;
+                sheets = new Rect[] {new Rect(center - sheetWidth, top, center, top + sheetHeight),
+                        new Rect(center, top, center + sheetWidth, top + sheetHeight)};
+                top += sheetHeight;
             }
             content = new Rect(MARGIN, top, width - MARGIN, bottom);
             if (mode == 1)

@@ -235,8 +235,14 @@ public final class PanelLayoutTest {
         check(common.fullKeyboard && common.sheets.length == 2, "complete common keyboard and both page targets fit on Thor");
         Set<Integer> commonCodes = new HashSet<>();
         for (PanelLayout.Key key : common.keys) check(commonCodes.add(key.code), "unique common key");
-        check(commonCodes.containsAll(Set.of(111,61,113,57,117,112,62,67,66,55,56,76,19,20,21,22)),
-                "common page includes shortcut modifiers, editing, punctuation and arrows");
+        check(commonCodes.containsAll(Set.of(111,61,113,57,117,112,62,67,66,55,56,76)),
+                "common page includes shortcut modifiers, editing and punctuation");
+        for (int arrow : new int[]{19,20,21,22}) check(!commonCodes.contains(arrow), "typing sheet omits arrow keys");
+        for (PanelLayout.Rect dot : common.sheets)
+            check(dot.top >= common.modes[0].bottom && dot.bottom <= common.content.top,
+                    "sheet indicators sit between the main tabs and the typing area");
+        near(common.gamepad.top, common.settings.top, "gamepad stays in the top toolbar");
+        check(common.gamepad.right <= common.settings.left, "gamepad precedes settings and exit");
         for (int i=29;i<=54;i++) check(commonCodes.contains(i), "common page includes every letter");
         for (int i=7;i<=16;i++) check(commonCodes.contains(i), "common page includes every digit");
         check(!commonCodes.contains(131) && common.keys.size() < thor.keys.size(), "full function row belongs to the second page");
@@ -247,9 +253,9 @@ public final class PanelLayoutTest {
         check(thor.usable && thor.fullKeyboard, "Thor restores the full computer keyboard");
         near(thor.width, 537.6694f, "Thor width");
         near(thor.height, 444.4444f, "Thor height");
-        near(thor.content.top, 96, "Thor compact header snapshot");
+        near(thor.content.top, 132, "Thor compact header snapshot");
         check(thor.keys.get(0).bounds.height() >= 43 && thor.keys.get(0).bounds.height() <= 47,
-                "Thor rows still fit above the sheet selector");
+                "Thor rows still fit below the sheet selector");
         check(thor.content.bottom - thor.keys.get(thor.keys.size() - 1).bounds.bottom < 30,
                 "Thor compact keyboard leaves only a small bottom margin");
         check(thor.pageCount == 1 && thor.layerTabs.length == 0 && thor.pageBack.isEmpty()
@@ -257,8 +263,9 @@ public final class PanelLayoutTest {
         check(thor.keys.size() == expected.size(), "all keys visible at once on Thor");
         check(!layout(thor.width, thor.height, 1, 0, 0, 0).option.isEmpty(),
                 "touchpad includes the temporary IME selector");
-        check(thor.option.width() < 160, "Thor option control uses a compact width");
-        near(thor.option.right + 6, thor.settings.left, "Thor option control is right-aligned");
+        check(thor.option.isEmpty(), "keyboard route uses only the input method icon");
+        near(thor.imeButton.width(), thor.imeButton.height(), "keyboard route toggle is square");
+        near(thor.imeButton.right + 6, thor.gamepad.left, "input and gamepad controls share the top row");
         near(thor.modes[0].left, 12, "Thor mode tabs start at the margin");
         near(thor.modes[1].right, thor.width - 12, "Thor mode tabs fill the row");
         for (int mode = 0; mode < 3; mode++) {
