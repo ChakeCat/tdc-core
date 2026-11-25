@@ -308,7 +308,7 @@ final class PanelLayout {
         PanelLayout build(int mode, int requestedPage, boolean imeVisible, boolean singleScreen, boolean hasGamepad) {
             float available = width - MARGIN * 2;
             float icon = Math.max(headerTarget, 2 * 14f * fontScale + 12f);
-            float pickerWidth = mode == 1 ? 0 : Math.max(110, 7 * 14f * fontScale + 12) + gap;
+            float pickerWidth = mode == 1 ? 0 : headerTarget + gap;
             float controls = singleScreen ? 0 : headerTarget + pickerWidth;
             if (available < (hasGamepad ? 3 : 2) * (icon + gap) + 50 || height < MARGIN * 2 + headerTarget)
                 return new PanelLayout(this);
@@ -330,10 +330,10 @@ final class PanelLayout {
             float controlY = inlineOption ? MARGIN : top;
             if (controls > 0) {
                 float end = inlineOption ? right : width - MARGIN;
-                float left = inlineOption ? end - controls : MARGIN;
+                float left = inlineOption ? end - controls : (width - controls) / 2;
                 imeButton = new Rect(left, controlY, left + headerTarget, controlY + headerTarget);
                 if (mode != 1)
-                    option = new Rect(imeButton.right + gap, controlY, end, controlY + headerTarget);
+                    option = new Rect(imeButton.right + gap, controlY, left + controls, controlY + headerTarget);
                 if (inlineOption)
                     right = end - controls - gap;
                 else

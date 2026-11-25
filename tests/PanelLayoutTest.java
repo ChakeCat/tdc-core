@@ -288,6 +288,8 @@ public final class PanelLayoutTest {
         geometry(thorEditor);
         check(thorEditor.status.width() >= 120, "Thor status has room for ten short Chinese characters");
         check(thorEditor.usable && !thorEditor.pad.isEmpty(), "Thor input page keeps the touchpad while the keyboard is closed");
+        near(thorEditor.option.width(), thorEditor.option.height(), "IME switcher has a square button");
+        near(thorEditor.option.centerY(), thorEditor.gamepad.centerY(), "IME and gamepad buttons share the toolbar center");
         near(thorEditor.imeButton.right + 6, thorEditor.option.left, "open icon sits left of the IME selector");
         near(thorEditor.imeButton.width(), thorEditor.imeButton.height(), "keyboard toggle is a square icon");
         near(thorEditor.imeButton.left, thorIme.imeButton.left, "keyboard icon stays in place when opened");
