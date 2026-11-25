@@ -107,7 +107,7 @@ final class SetupFlow {
         if (s.wirelessOnly && s.serviceReady) {
             return page(s, Page.DONE, Action.NONE, Action.NONE, false);
         }
-        if (s.guideCompleted && !s.serviceReady && !s.wirelessOnly) {
+        if (s.guideCompleted && s.pairedCredentials && !s.serviceReady && !s.wirelessOnly) {
             return reconnect(s);
         }
         if (!s.serviceReady)
