@@ -33,6 +33,8 @@ public final class PanelLayoutTest {
         check(layout.textSp >= 12 && layout.keyTextSp >= 12 && layout.modeTextSp >= 12, "minimum font size");
         List<PanelLayout.Rect> targets = new ArrayList<>();
         add(targets, layout.settings);
+        add(targets, layout.gamepad);
+        for (PanelLayout.Rect sheet : layout.sheets) add(targets, sheet);
         add(targets, layout.exit);
         add(targets, layout.option);
         for (PanelLayout.Rect mode : layout.modes) add(targets, mode);
@@ -127,9 +129,10 @@ public final class PanelLayoutTest {
     private static void viewportEnvelope(PanelLayout value) {
         List<PanelLayout.Rect> regions = new ArrayList<>();
         for (PanelLayout.Rect region : new PanelLayout.Rect[]{value.title, value.status,
-                value.settings, value.option, value.exit, value.content, value.pad,
+                value.settings, value.gamepad, value.option, value.exit, value.content, value.pad,
                 value.leftButton, value.rightButton, value.speedButton, value.imeButton,
                 value.pageBack, value.pageNext, value.pageIndicator}) add(regions, region);
+        for (PanelLayout.Rect region : value.sheets) add(regions, region);
         for (PanelLayout.Rect region : value.modes) add(regions, region);
         for (PanelLayout.Rect region : value.layerTabs) add(regions, region);
         for (PanelLayout.Key key : value.keys) add(regions, key.bounds);
@@ -227,31 +230,45 @@ public final class PanelLayoutTest {
         // Recorded Thor lower display: 1240x1080 px, densityDpi 369, app height 1025 px.
         float density = 369f / 160;
         PanelLayout thor = layout(1240 / density, 1025 / density, 1, 1, 0, 0);
+        PanelLayout common = PanelLayout.create(thor.width, thor.height, 1, 1, false, 0, 0, true, false, true);
+        geometry(common);
+        check(common.fullKeyboard && common.sheets.length == 2, "complete common keyboard and both page targets fit on Thor");
+        Set<Integer> commonCodes = new HashSet<>();
+        for (PanelLayout.Key key : common.keys) check(commonCodes.add(key.code), "unique common key");
+        check(commonCodes.containsAll(Set.of(111,61,113,57,117,112,62,67,66,55,56,76,19,20,21,22)),
+                "common page includes shortcut modifiers, editing, punctuation and arrows");
+        for (int i=29;i<=54;i++) check(commonCodes.contains(i), "common page includes every letter");
+        for (int i=7;i<=16;i++) check(commonCodes.contains(i), "common page includes every digit");
+        check(!commonCodes.contains(131) && common.keys.size() < thor.keys.size(), "full function row belongs to the second page");
+        PanelLayout single = PanelLayout.create(411, 850, 1, 1, false, 0, 0, true, true, false);
+        check(single.fullKeyboard && single.gamepad.isEmpty() && single.option.isEmpty() && single.imeButton.isEmpty(),
+                "phone-sized single screen displays common keys without lower-screen controls");
+        check(thor.modes.length == 2, "two primary pages");
         check(thor.usable && thor.fullKeyboard, "Thor restores the full computer keyboard");
         near(thor.width, 537.6694f, "Thor width");
         near(thor.height, 444.4444f, "Thor height");
         near(thor.content.top, 96, "Thor compact header snapshot");
-        check(thor.keys.get(0).bounds.height() >= 48 && thor.keys.get(0).bounds.height() <= 50,
-                "Thor keys are slightly shorter than the original 53dp rectangles");
+        check(thor.keys.get(0).bounds.height() >= 43 && thor.keys.get(0).bounds.height() <= 47,
+                "Thor rows still fit above the sheet selector");
         check(thor.content.bottom - thor.keys.get(thor.keys.size() - 1).bounds.bottom < 30,
                 "Thor compact keyboard leaves only a small bottom margin");
         check(thor.pageCount == 1 && thor.layerTabs.length == 0 && thor.pageBack.isEmpty()
                 && thor.pageNext.isEmpty(), "full keyboard does not need layers or pages");
         check(thor.keys.size() == expected.size(), "all keys visible at once on Thor");
-        check(layout(thor.width, thor.height, 1, 0, 0, 0).option.isEmpty(),
-                "touchpad leaves the old corner toggle position empty");
+        check(!layout(thor.width, thor.height, 1, 0, 0, 0).option.isEmpty(),
+                "touchpad includes the temporary IME selector");
         check(thor.option.width() < 160, "Thor option control uses a compact width");
         near(thor.option.right + 6, thor.settings.left, "Thor option control is right-aligned");
         near(thor.modes[0].left, 12, "Thor mode tabs start at the margin");
-        near(thor.modes[2].right, thor.width - 12, "Thor mode tabs fill the row");
+        near(thor.modes[1].right, thor.width - 12, "Thor mode tabs fill the row");
         for (int mode = 0; mode < 3; mode++) {
             PanelLayout tabs = layout(thor.width, thor.height, 1, mode, 0, 0);
-            near(tabs.modes[2].right, thor.width - 12, "mode tabs fill the row in mode " + mode);
-            near(tabs.modes[0].width(), tabs.modes[2].width(), "mode tabs share one width");
+            near(tabs.modes[1].right, thor.width - 12, "mode tabs fill the row in mode " + mode);
+            near(tabs.modes[0].width(), tabs.modes[1].width(), "mode tabs share one width");
         }
         for (int width : new int[]{320, 411}) {
             PanelLayout narrowTabs = layout(width, 640, 1, 2, 0, 0);
-            near(narrowTabs.modes[2].right, width - 12, "narrow mode tabs fill the row at " + width);
+            near(narrowTabs.modes[1].right, width - 12, "narrow mode tabs fill the row at " + width);
         }
         check(allKeys(thor.width, thor.height, 1).equals(expected), "Thor retains every key");
         PanelLayout thorLocal = PanelLayout.create(thor.width, thor.height, 1, 1, true, false, 0, 0);
@@ -287,11 +304,11 @@ public final class PanelLayoutTest {
         PanelLayout opening = PanelLayout.create(thor.width, 303 / density, 1, 2, false, false, 0, 0);
         check(opening.usable && opening.pad.isEmpty(), "keyboard animation never shows an undersized touchpad");
         PanelLayout narrowIme = PanelLayout.create(400, 200, 1, 2, false, true, 0, 0);
-        check(narrowIme.usable && narrowIme.pad.isEmpty() && narrowIme.modes.length == 3,
+        check(narrowIme.usable && narrowIme.pad.isEmpty() && narrowIme.modes.length == 2,
                 "narrow open keyboard keeps the page usable without a touchpad");
         geometry(narrowIme);
         PanelLayout narrowClosed = PanelLayout.create(400, 200, 1, 2, false, false, 0, 0);
-        check(narrowClosed.usable && !narrowClosed.imeButton.isEmpty() && narrowClosed.modes.length == 3,
+        check(narrowClosed.usable && !narrowClosed.imeButton.isEmpty() && narrowClosed.modes.length == 2,
                 "narrow keyboard action remains available beside its selector");
         geometry(narrowClosed);
         PanelLayout narrowPages = layout(320, 600, 1, 1, 0, 0);
@@ -305,7 +322,8 @@ public final class PanelLayoutTest {
                 && onePage.pageIndicator.isEmpty(), "one-page layers omit navigation geometry");
         String snapshots = "Thor lower screen model, 1240 x 1025 px, densityDpi 369, fontScale 1\n"
                 + "Touchpad\n" + layout(thor.width, thor.height, 1, 0, 0, 0).snapshot()
-                + "Remote keyboard\n" + thor.snapshot()
+                + "Common keyboard\n" + common.snapshot()
+                + "Full keyboard\n" + thor.snapshot()
                 + "Local keyboard\n" + thorLocal.snapshot()
                 + "Input, IME hidden\n" + thorEditor.snapshot()
                 + "Input, IME visible\n" + thorIme.snapshot();

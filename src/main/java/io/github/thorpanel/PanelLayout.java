@@ -84,9 +84,9 @@ final class PanelLayout {
     final float textSp = 14f;
     final float keyTextSp;
     final float modeTextSp = 12f;
-    final Rect title, status, settings, option, exit, content, pad;
+    final Rect title, status, settings, option, exit, gamepad, content, pad;
     final Rect leftButton, rightButton, speedButton, imeButton;
-    final Rect[] modes, layerTabs;
+    final Rect[] modes, layerTabs, sheets;
     final Rect pageBack, pageNext, pageIndicator;
     final List<Key> keys;
     final int layer, page, pageCount;
@@ -104,6 +104,8 @@ final class PanelLayout {
         settings = b.settings;
         option = b.option;
         exit = b.exit;
+        gamepad = b.gamepad;
+        sheets = b.sheets.clone();
         content = b.content;
         pad = b.pad;
         leftButton = b.leftButton;
@@ -124,7 +126,13 @@ final class PanelLayout {
     static PanelLayout create(float widthDp, float heightDp, float fontScale, int mode,
             boolean localKeyboard, boolean imeVisible, int layer, int page) {
         // The host supplies the viewport above the actual IME inset.
-        return new Builder(widthDp, heightDp, fontScale, layer).build(mode, page, imeVisible);
+        return create(widthDp, heightDp, fontScale, mode, imeVisible, layer, page, false, false, true);
+    }
+
+    static PanelLayout create(float widthDp, float heightDp, float fontScale, int mode,
+            boolean imeVisible, int layer, int page, boolean commonKeys, boolean singleScreen, boolean hasGamepad) {
+        return new Builder(widthDp, heightDp, fontScale, layer, commonKeys)
+                .build(mode, page, imeVisible, singleScreen, hasGamepad);
     }
 
     /** A stable geometry record for comparing a device's layout across changes. */
@@ -158,6 +166,9 @@ final class PanelLayout {
         (out, "option", option);
         record
         (out, "exit", exit);
+        record(out, "gamepad", gamepad);
+        for (int i = 0; i < sheets.length; i++)
+            record(out, "sheet" + i, sheets[i]);
         for (int i = 0; i < modes.length; i++)
             record
         (out, "mode" + i, modes[i]);
@@ -231,12 +242,21 @@ final class PanelLayout {
             {k(113, "Ctrl", 1.25f), k(117, "Win/⌘", 1.6f), k(57, "Alt", 1.2f), k(62, "Space", 4.5f),
                     k(122, "Home", 1.2f), k(123, "End", 1.2f), k(21, "←"), k(20, "↓"), k(22, "→")}};
 
+    private static final KeySpec[][] COMMON = {
+            {k(111, "Esc"), k(61, "Tab"), k(113, "Ctrl"), k(57, "Alt"), k(117, "Win/⌘", 1.4f), k(112, "Del")},
+            {k(8, "1"), k(9, "2"), k(10, "3"), k(11, "4"), k(12, "5"), k(13, "6"), k(14, "7"), k(15, "8"), k(16, "9"), k(7, "0"), k(67, "⌫", 1.4f)},
+            {k(45, "Q"), k(51, "W"), k(33, "E"), k(46, "R"), k(48, "T"), k(53, "Y"), k(49, "U"), k(37, "I"), k(43, "O"), k(44, "P")},
+            {k(29, "A"), k(47, "S"), k(32, "D"), k(34, "F"), k(35, "G"), k(36, "H"), k(38, "J"), k(39, "K"), k(40, "L"), k(66, "Enter", 1.6f)},
+            {k(59, "Shift", 1.6f), k(54, "Z"), k(52, "X"), k(31, "C"), k(50, "V"), k(30, "B"), k(42, "N"), k(41, "M"), k(55, ","), k(56, "."), k(19, "↑")},
+            {k(76, "/"), k(62, "Space", 5), k(21, "←"), k(20, "↓"), k(22, "→")}
+    };
+
     private static final KeySpec[] MODIFIERS = {
             k(113, "Ctrl"), k(117, "Win/⌘"), k(57, "Alt"), k(59, "Shift")};
 
-    private static KeySpec[] layerKeys(int layer) {
+    private static KeySpec[] layerKeys(int layer, KeySpec[][] rows) {
         List<KeySpec> result = new ArrayList<>();
-        for (KeySpec[] row : FULL) {
+        for (KeySpec[] row : rows) {
             for (KeySpec key : row) {
                 if (ModifierKeys.isModifier(key.code))
                     continue;
@@ -258,18 +278,20 @@ final class PanelLayout {
     private static final class Builder {
         final float width, height, fontScale, target, headerTarget, gap = GAP;
         final int layer;
+        final KeySpec[][] rows;
         Variant variant;
         boolean usable, fullKeyboard;
         float keyTextSp = 14f;
         int page, pageCount = 1;
-        Rect title = EMPTY, status = EMPTY, settings = EMPTY, option = EMPTY, exit = EMPTY;
+        Rect title = EMPTY, status = EMPTY, settings = EMPTY, option = EMPTY, exit = EMPTY, gamepad = EMPTY;
         Rect content = EMPTY, pad = EMPTY, leftButton = EMPTY, rightButton = EMPTY;
         Rect speedButton = EMPTY, imeButton = EMPTY, pageBack = EMPTY, pageNext = EMPTY;
         Rect pageIndicator = EMPTY;
-        Rect[] modes = new Rect[0], layerTabs = new Rect[0];
+        Rect[] modes = new Rect[0], layerTabs = new Rect[0], sheets = new Rect[0];
         List<Key> keys = new ArrayList<>();
 
-        Builder(float widthDp, float heightDp, float scale, int layer) {
+        Builder(float widthDp, float heightDp, float scale, int layer, boolean commonKeys) {
+            rows = commonKeys ? COMMON : FULL;
             width = dimension(widthDp);
             height = dimension(heightDp);
             fontScale = Float.isFinite(scale) && scale > 0 ? Math.max(1f, scale) : 1f;
@@ -283,91 +305,74 @@ final class PanelLayout {
                                                     : Variant.STANDARD;
         }
 
-        PanelLayout build(int mode, int requestedPage, boolean imeVisible) {
+        PanelLayout build(int mode, int requestedPage, boolean imeVisible, boolean singleScreen, boolean hasGamepad) {
             float available = width - MARGIN * 2;
-            float modeWidth = Math.max(headerTarget, 4 * 12f * fontScale + 16f);
-            float iconWidth = Math.max(headerTarget, 2 * 14f * fontScale + 12f);
-            if (available < Math.max(iconWidth * 2 + 96f + gap * 2, modeWidth * 3 + gap * 2)
-                    || height < MARGIN * 2 + headerTarget)
+            float icon = Math.max(headerTarget, 2 * 14f * fontScale + 12f);
+            float optionWidth = !singleScreen ? Math.max(110, 7 * 14f * fontScale + 12) : 0;
+            float controls = optionWidth + (mode != 1 && !singleScreen ? headerTarget + gap : 0);
+            if (available < (hasGamepad ? 3 : 2) * (icon + gap) + 50 || height < MARGIN * 2 + headerTarget)
                 return new PanelLayout(this);
-            boolean compactHeader = variant == Variant.WIDE_SHORT
-                    && available >= 104 + 3 * modeWidth + iconWidth * 2
-                                    + Math.max(140, 8 * 14 * fontScale) + gap * 6;
-            boolean joinedHeader = width >= 500
-                    && available >= 104 + iconWidth * 2 + Math.max(140, 9 * 14 * fontScale + 16)
-                            + (mode == 2 ? headerTarget + gap : 0) + gap * 3;
-            float headerHeight = compactHeader ? headerTarget
-                    : joinedHeader ? headerTarget * 2 + gap
-                    : headerTarget * (mode == 0 ? 2 : 3) + 20 * fontScale
-                            + gap * (mode == 0 ? 2 : 3);
-            if (height < MARGIN * 2 + headerHeight + gap)
+            float right = width - MARGIN;
+            if (hasGamepad) {
+                gamepad = new Rect(right - icon, MARGIN, right, MARGIN + headerTarget);
+                right = gamepad.left - gap;
+            }
+            exit = new Rect(right - icon, MARGIN, right, MARGIN + headerTarget);
+            right = exit.left - gap;
+            settings = new Rect(right - icon, MARGIN, right, MARGIN + headerTarget);
+            right = settings.left - gap;
+            boolean inlineTabs = variant == Variant.WIDE_SHORT &&
+                    right - MARGIN >= 104 + 2 * (icon + gap) + controls + gap * 2;
+            boolean inlineOption = right - MARGIN >= 104 + gap + controls;
+            float top = MARGIN + headerTarget + gap;
+            if (!inlineOption && controls > 0 && top + headerTarget > height - MARGIN)
                 return new PanelLayout(this);
-            float top;
-            if (compactHeader) {
-                float x = MARGIN;
-                title = new Rect(x, MARGIN, x + 104, MARGIN + headerTarget / 2);
-                status = new Rect(x, title.bottom, title.right, MARGIN + headerTarget);
-                x = title.right + gap;
-                modes = row(x, MARGIN, modeWidth * 3 + gap * 2, headerTarget, 3);
-                x = modes[2].right + gap;
-                float optionWidth = available - (x - MARGIN) - iconWidth * 2 - gap * 2;
-                if (mode != 0) {
-                    float optionLeft = x;
-                    if (mode == 2) {
-                        imeButton = new Rect(x, MARGIN, x + headerTarget, MARGIN + headerTarget);
-                        optionLeft = imeButton.right + gap;
-                    }
-                    option = new Rect(optionLeft, MARGIN, x + optionWidth, MARGIN + headerTarget);
+            float controlY = inlineOption ? MARGIN : top;
+            if (controls > 0) {
+                float end = inlineOption ? right : width - MARGIN;
+                float left = inlineOption ? end - controls : MARGIN;
+                if (mode != 1) {
+                    imeButton = new Rect(left, controlY, left + headerTarget, controlY + headerTarget);
+                    left = imeButton.right + gap;
                 }
-                settings = new Rect(x + optionWidth + gap, MARGIN,
-                        x + optionWidth + gap + iconWidth, MARGIN + headerTarget);
-                exit = new Rect(settings.right + gap, MARGIN, width - MARGIN, MARGIN + headerTarget);
-                top = MARGIN + headerTarget + gap;
+                option = new Rect(left, controlY, end, controlY + headerTarget);
+                if (inlineOption)
+                    right = end - controls - gap;
+                else
+                    top += headerTarget + gap;
+            }
+            title = new Rect(MARGIN, MARGIN, inlineTabs ? MARGIN + 104 : right,
+                    MARGIN + headerTarget / 2);
+            status = new Rect(MARGIN, title.bottom, title.right, MARGIN + headerTarget);
+            if (inlineTabs) {
+                float left = title.right + gap;
+                modes = row(left, MARGIN, right - left, headerTarget, 2);
             } else {
-                exit = new Rect(width - MARGIN - iconWidth, MARGIN, width - MARGIN, MARGIN + headerTarget);
-                settings = new Rect(
-                        exit.left - gap - iconWidth, MARGIN, exit.left - gap, MARGIN + headerTarget);
-                title = new Rect(MARGIN, MARGIN, joinedHeader ? MARGIN + 104 : settings.left - gap,
-                        MARGIN + (joinedHeader ? headerTarget / 2 : headerTarget));
-                top = MARGIN + headerTarget + gap;
-                if (joinedHeader) {
-                    status = new Rect(MARGIN, title.bottom, title.right, MARGIN + headerTarget);
-                    float right = settings.left - gap;
-                    if (mode != 0) {
-                        float optionWidth = Math.max(140, 9 * 14 * fontScale + 16);
-                        option = new Rect(Math.max(title.right + gap, right - optionWidth), MARGIN,
-                                right, MARGIN + headerTarget);
-                        right = option.left - gap;
-                    }
-                    if (mode == 2 && right - headerTarget >= title.right + gap)
-                        imeButton = new Rect(right - headerTarget, MARGIN, right, MARGIN + headerTarget);
-                    float firstControl = !imeButton.isEmpty() ? imeButton.left
-                            : !option.isEmpty() ? option.left : settings.left;
-                    status = new Rect(MARGIN, title.bottom, firstControl - gap, MARGIN + headerTarget);
-                } else if (mode != 0) {
-                    float optionLeft = MARGIN;
-                    if (mode == 2) {
-                        imeButton = new Rect(MARGIN, top, MARGIN + headerTarget, top + headerTarget);
-                        optionLeft = imeButton.right + gap;
-                    }
-                    option = new Rect(optionLeft, top, width - MARGIN, top + headerTarget);
-                    top = option.bottom + gap;
-                }
-                if (!joinedHeader) {
-                    status = new Rect(MARGIN, top, width - MARGIN, top + 20 * fontScale);
-                    top = status.bottom + gap;
-                }
-                modes = row(MARGIN, top, available, headerTarget, 3);
+                modes = row(MARGIN, top, available, headerTarget, 2);
                 top += headerTarget + gap;
             }
-            float bottom = Math.max(MARGIN, height - MARGIN);
-            content = new Rect(MARGIN, Math.min(top, bottom), width - MARGIN, bottom);
+            float bottom = height - MARGIN;
+            if (top > bottom) {
+                modes = new Rect[0];
+                return new PanelLayout(this);
+            }
+            if (mode == 1 && bottom - top >= headerTarget) {
+                float sheetWidth = 36;
+                float center = width / 2;
+                sheets = new Rect[] {new Rect(center - sheetWidth, bottom - 32, center, bottom),
+                        new Rect(center, bottom - 32, center + sheetWidth, bottom)};
+                bottom -= 32;
+            }
+            content = new Rect(MARGIN, top, width - MARGIN, bottom);
             if (mode == 1)
                 keyboard(requestedPage);
-            else if (mode == 2)
-                editor(imeVisible);
-            else
+            else if (mode == 2 && imeVisible)
+                usable = !imeButton.isEmpty();
+            else {
                 touchpad();
+                if (mode == 2 && !imeButton.isEmpty())
+                    usable = true;
+            }
             return new PanelLayout(this);
         }
 
@@ -383,23 +388,13 @@ final class PanelLayout {
             usable = true;
         }
 
-        void editor(boolean imeVisible) {
-            float padTop = content.top;
-            if (imeButton.isEmpty())
-                return;
-            // The open keyboard owns text entry. The touchpad returns after it closes.
-            if (!imeVisible && content.bottom - padTop >= 96)
-                pad = new Rect(content.left, padTop, content.right, content.bottom);
-            usable = true;
-        }
-
         float labelWidth(String label) {
             return Math.max(target, label.length() * 14 * fontScale * 0.64f + 16);
         }
 
         float fullWidth() {
             float required = 0;
-            for (KeySpec[] row : FULL) {
+            for (KeySpec[] row : rows) {
                 float unit = FULL_KEY_WIDTH;
                 float weights = 0;
                 for (KeySpec key : row) {
@@ -417,17 +412,17 @@ final class PanelLayout {
                 keyTextSp = 12f;
             float keyboardWidth = Math.min(content.width(), Math.max(1000f, fullWidth()));
             float minimumHeight = Math.max(FULL_KEY_HEIGHT, keyTextSp * fontScale * 1.4f + 12);
-            if (width >= 500 && keyboardWidth >= fullWidth()
-                    && content.height() >= minimumHeight * FULL.length + FULL_KEY_GAP * (FULL.length - 1)) {
+            if ((rows == COMMON || width >= 500) && keyboardWidth >= fullWidth()
+                    && content.height() >= minimumHeight * rows.length + FULL_KEY_GAP * (rows.length - 1)) {
                 fullKeyboard = true;
                 float fittedHeight = Math.min(Math.max(minimumHeight, 64f),
-                        (content.height() - FULL_KEY_GAP * (FULL.length - 1)) / FULL.length);
+                        (content.height() - FULL_KEY_GAP * (rows.length - 1)) / rows.length);
                 // Slightly shorten the fitted rectangle without reducing its minimum target.
                 float keyHeight = Math.max(minimumHeight, fittedHeight * .92f);
                 float left = content.centerX() - keyboardWidth / 2;
                 float y = content.top;
-                for (int r = 0; r < FULL.length; r++) {
-                    KeySpec[] row = FULL[r];
+                for (int r = 0; r < rows.length; r++) {
+                    KeySpec[] row = rows[r];
                     float weights = 0;
                     for (KeySpec key : row)
                         weights += key.weight;
@@ -444,7 +439,7 @@ final class PanelLayout {
                 return;
             }
             keyTextSp = 14f;
-            KeySpec[] values = layerKeys(layer);
+            KeySpec[] values = layerKeys(layer, rows);
             float minimum = target;
             for (KeySpec key : values)
                 minimum = Math.max(minimum, labelWidth(key.label));
