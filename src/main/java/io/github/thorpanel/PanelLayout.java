@@ -325,7 +325,7 @@ final class PanelLayout {
                 boolean hasGamepad, boolean showClock, Battery batteryStyle, float naturalTitleWidth) {
             float available = width - MARGIN * 2;
             float icon = Math.max(headerTarget, 2 * 14f * fontScale + 12f);
-            float pickerWidth = mode == 1 ? 0 : headerTarget + gap;
+            float pickerWidth = headerTarget + gap;
             float controls = singleScreen ? 0 : headerTarget + pickerWidth;
             if (available <= 0 || height < MARGIN * 2 + headerTarget)
                 return new PanelLayout(this);
@@ -397,17 +397,14 @@ final class PanelLayout {
                 float left = inlineOption ? end - controls : (width - controls) / 2;
                 if (gamepadFirst) {
                     gamepad = new Rect(left, controlY, left + icon, controlY + headerTarget);
-                    if (mode != 1)
-                        option = new Rect(gamepad.right + gap, controlY, end, controlY + headerTarget);
+                    option = new Rect(gamepad.right + gap, controlY, end, controlY + headerTarget);
                 } else {
                     // Keep the gamepad with settings when the input controls wrap.
-                    boolean pickerFirst = hasGamepad && mode != 1;
+                    boolean pickerFirst = hasGamepad;
                     float imeLeft = pickerFirst ? left + pickerWidth : left;
                     imeButton = new Rect(imeLeft, controlY, imeLeft + headerTarget, controlY + headerTarget);
-                    if (mode != 1) {
-                        float pickerLeft = pickerFirst ? left : imeButton.right + gap;
-                        option = new Rect(pickerLeft, controlY, pickerLeft + headerTarget, controlY + headerTarget);
-                    }
+                    float pickerLeft = pickerFirst ? left : imeButton.right + gap;
+                    option = new Rect(pickerLeft, controlY, pickerLeft + headerTarget, controlY + headerTarget);
                 }
                 if (inlineOption)
                     right = end - controls - gap;

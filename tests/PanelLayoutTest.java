@@ -308,9 +308,10 @@ public final class PanelLayoutTest {
         check(thor.keys.size() == expected.size(), "all keys visible at once on Thor");
         check(!layout(thor.width, thor.height, 1, 0, 0, 0).option.isEmpty(),
                 "touchpad includes the temporary IME selector");
-        check(thor.option.isEmpty(), "keyboard route uses only the input method icon");
+        check(!thor.option.isEmpty(), "computer keyboard includes the temporary IME selector");
         near(thor.imeButton.width(), thor.imeButton.height(), "keyboard route toggle is square");
-        near(thor.gamepad.right + 6, thor.imeButton.left, "gamepad precedes the keyboard route");
+        near(thor.gamepad.right + 6, thor.option.left, "gamepad precedes the IME selector");
+        near(thor.option.right + 6, thor.imeButton.left, "IME selector precedes the keyboard route");
         near(thor.modes[0].left, 12, "Thor mode tabs start at the margin");
         near(thor.modes[1].right, thor.width - 12, "Thor mode tabs fill the row");
         for (int mode = 0; mode < 3; mode++) {
