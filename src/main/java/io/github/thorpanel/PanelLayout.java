@@ -359,7 +359,8 @@ final class PanelLayout {
                     float titleWidth = Math.min(dimension(naturalTitleWidth), spaceForTitle);
                     title = new Rect(MARGIN, MARGIN, MARGIN + titleWidth, halfRow);
                     float left = title.right + (titleWidth > 0 ? gap : 0);
-                    battery = new Rect(left, MARGIN, left + batteryWidth, halfRow);
+                    float halfBatteryHeight = headerTarget / 4;
+                    battery = new Rect(left, halfRow - halfBatteryHeight, left + batteryWidth, halfRow + halfBatteryHeight);
                     tabStart = Math.max(tabStart, battery.right + gap);
                 }
                 inlineTabs &= headerEnd >= tabStart + 2 * icon + gap;
@@ -367,6 +368,8 @@ final class PanelLayout {
             float statusEnd = inlineTabs ? tabStart - gap : headerEnd;
             if (batteryStyle == Battery.HIDDEN)
                 title = new Rect(MARGIN, MARGIN, statusEnd, halfRow);
+            if (!battery.isEmpty())
+                statusEnd = Math.min(statusEnd, battery.left - 1);
             status = new Rect(MARGIN, halfRow, statusEnd, MARGIN + headerTarget);
             float buttonTop = separateButtons ? MARGIN + headerTarget + gap : MARGIN;
             if (rowWidth < (separateButtons ? 0 : 50) || buttonTop + headerTarget > height - MARGIN)

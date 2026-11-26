@@ -185,7 +185,7 @@ public final class PanelLayoutTest {
         near(thor.clock.centerY(), thor.settings.centerY(), "Thor clock stays on the first button row");
         near(thor.clock.centerX(), thor.width / 2, "Thor clock centers on the full panel");
         near(thor.battery.left, 12 + 74.25f + 6, "battery follows the measured title advance, independent of free space");
-        near(thor.battery.centerY(), thor.title.centerY(), "battery vertically centers on the title");
+        near(thor.battery.centerY(), thor.clock.centerY(), "battery vertically centers with the clock and toolbar buttons");
         near(thor.status.left, thor.title.left, "status and title have the same leading edge");
         for (int width : new int[]{320, 411, 620, 840, 1100}) {
             for (float font : new float[]{1, 1.3f, 2}) {
@@ -203,7 +203,10 @@ public final class PanelLayoutTest {
                         for (PanelLayout.Rect r : new PanelLayout.Rect[]{p.clock, p.battery})
                             if (!r.isEmpty()) check(r.top <= p.settings.centerY() && r.bottom <= p.settings.bottom,
                                     "indicators stay on the first toolbar row");
-                        if (clock && battery) check(!overlaps(p.clock, p.battery), "battery clears the clock");
+                        if (clock && battery) {
+                            near(p.battery.centerY(), p.clock.centerY(), "battery and clock share a vertical center");
+                            check(!overlaps(p.clock, p.battery), "battery clears the clock");
+                        }
                         for (PanelLayout.Rect indicator : new PanelLayout.Rect[]{p.clock, p.battery}) {
                             if (indicator.isEmpty()) continue;
                             check(indicator.left >= 0 && indicator.right <= width, "indicator stays in viewport");
