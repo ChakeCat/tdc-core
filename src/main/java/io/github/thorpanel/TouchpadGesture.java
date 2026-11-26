@@ -142,7 +142,8 @@ final class TouchpadGesture {
                 return;
             }
             // Android: positive horizontal = right; negative vertical = down.
-            output.scroll((x - lastAverageX) / 45f, -(y - lastAverageY) / 45f);
+            if (x != lastAverageX || y != lastAverageY)
+                output.scroll((x - lastAverageX) / 45f, -(y - lastAverageY) / 45f);
             lastAverageX = x;
             lastAverageY = y;
         } else if (maxFingers == 1) {

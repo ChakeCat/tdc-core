@@ -107,6 +107,12 @@ public final class InteractionTest {
         m=new Mouse();for(int i=0;i<3;i++)m.pad.down(i,100+50*i,150,i,1);
         m.pad.update(0,490,150);m.pad.finishMove();m.pad.up(0,50);m.pad.up(1,60);m.pad.up(2,70);
         check(m.switches.isEmpty()&&m.buttons.isEmpty(),"one moving finger cannot switch or right-click");
+        for(int count:new int[]{3,4}){
+            m=new Mouse();for(int i=0;i<count;i++)m.pad.down(i,50*i,100,i,1);
+            for(int i=0;i<count;i++)m.pad.update(i,50*i+(count==4?100:0),count==3?200:100);
+            m.pad.finishMove();for(int i=0;i<count;i++)m.pad.up(i,90+i);
+            check(m.switches.isEmpty()&&m.buttons.isEmpty()&&m.wheel==0,"vertical or four-finger gesture is consumed");
+        }
         m=new Mouse();m.pad.down(0,10,40,0,1);m.pad.down(1,110,40,5,1);
         m.pad.update(1,175,40);m.pad.finishMove();m.pad.cancel();
         check(m.scales.equals(Arrays.asList(-2f,1.65f,-1f))&&m.buttons.isEmpty(),"cancel terminates a pinch");
