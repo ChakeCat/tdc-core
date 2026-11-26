@@ -5,6 +5,7 @@ package io.github.thorpanel;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -17,6 +18,7 @@ final class CommandRunner {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         AtomicReference<IOException> readFailure = new AtomicReference<>();
         AtomicBoolean truncated = new AtomicBoolean();
+        CountDownLatch finished = new CountDownLatch(1);
         Thread reader = new Thread(() -> {
             try (InputStream input = process.getInputStream()) {
                 byte[] buffer = new byte[4096];
@@ -28,21 +30,23 @@ final class CommandRunner {
                     if (keep < count)
                         truncated.set(true);
                 }
+                // Android's timed Process.waitFor polls in 100 ms steps. Let
+                // the caller wake on the real exit, including commands that close stdout early.
+                process.waitFor();
             } catch (IOException e) {
                 readFailure.set(e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                readFailure.set(new IOException(e));
+            } finally {
+                finished.countDown();
             }
         }, "Thor-command-output");
         reader.setDaemon(true);
         reader.start();
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
         try {
-            if (!process.waitFor(timeoutMs, TimeUnit.MILLISECONDS))
+            if (!finished.await(timeoutMs, TimeUnit.MILLISECONDS))
                 throw new IOException("系统输入服务响应超时，请重试");
-            long remaining = deadline - System.nanoTime();
-            if (remaining > 0)
-                reader.join(Math.max(1, TimeUnit.NANOSECONDS.toMillis(remaining)));
-            if (reader.isAlive())
-                throw new IOException("读取系统输入状态超时，请重试");
             if (readFailure.get() != null)
                 throw readFailure.get();
             if (truncated.get())

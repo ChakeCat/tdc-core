@@ -15,6 +15,8 @@ public final class CommandRunnerTest {
                 case "ok":System.out.print("输入服务 ready");return;
                 case "error":System.err.print("service unavailable");System.exit(7);return;
                 case "large":for(int i=0;i<1200;i++)System.out.print("x".repeat(1024));return;
+                case "silentError":System.out.close();System.err.close();Thread.sleep(100);System.exit(7);return;
+                case "silentHang":System.out.close();System.err.close();Thread.sleep(30000);return;
                 case "sleep":Thread.sleep(30000);return;
             }
         }
@@ -23,6 +25,10 @@ public final class CommandRunnerTest {
         catch(IOException expected){check(expected.getMessage().contains("service unavailable"),"stderr explains failure");}
         try{CommandRunner.run(3000,child("large"));throw new AssertionError("truncated command output accepted");}
         catch(IOException expected){check(expected.getMessage().contains("size limit"),"large output drains but cannot impersonate a complete snapshot");}
+        try{CommandRunner.run(3000,child("silentError"));throw new AssertionError("EOF masked a later exit failure");}
+        catch(IOException expected){check(!expected.getMessage().contains("超时"),"a closed pipe cannot hide a late exit status");}
+        try{CommandRunner.run(250,child("silentHang"));throw new AssertionError("EOF masked a live process");}
+        catch(IOException expected){check(expected.getMessage().contains("超时"),"deadline also covers a process that closes its output early");}
         long start=System.nanoTime();
         try{CommandRunner.run(250,child("sleep"));throw new AssertionError("hung command accepted");}
         catch(IOException expected){check(expected.getMessage().contains("超时"),"timeout has actionable error");}
