@@ -178,7 +178,36 @@ public final class PanelLayoutTest {
                     viewportEnvelope(PanelLayout.create(width,height,1.5f,mode,false,true,0,0));
     }
 
+    private static void toolbarIndicators() {
+        for (int width : new int[]{320, 411, 620, 840, 1100}) {
+            for (float font : new float[]{1, 1.3f, 2}) {
+                for (int mode = 0; mode < 3; mode++) {
+                    for (int mask = 0; mask < 4; mask++) {
+                        boolean clock = (mask & 1) != 0, battery = (mask & 2) != 0;
+                        PanelLayout p = PanelLayout.create(width, 480, font, mode, false, 0, 0,
+                                true, false, true, clock, battery);
+                        if (p.title.isEmpty()) continue;
+                        check(!p.clock.isEmpty() == clock && !p.battery.isEmpty() == battery,
+                                "independently enabled indicators have geometry");
+                        if (clock) near(p.clock.centerX(), width / 2f, "clock centers on the entire panel");
+                        if (clock && battery) check(!overlaps(p.clock, p.battery), "battery clears the clock");
+                        for (PanelLayout.Rect indicator : new PanelLayout.Rect[]{p.clock, p.battery}) {
+                            if (indicator.isEmpty()) continue;
+                            check(indicator.left >= 0 && indicator.right <= width, "indicator stays in viewport");
+                            for (PanelLayout.Rect r : new PanelLayout.Rect[]{p.title, p.status, p.settings,
+                                    p.exit, p.option, p.imeButton, p.gamepad, p.content})
+                                check(r.isEmpty() || !overlaps(indicator, r), "indicator clears toolbar controls, status and content");
+                            for (PanelLayout.Rect tab : p.modes)
+                                check(!overlaps(indicator, tab), "indicator clears tab targets");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        toolbarIndicators();
         responsiveViewports();
         for (int width : new int[]{320, 360, 411, 600, 840}) {
             for (int height : new int[]{180, 280, 360, 480, 640, 900}) {
