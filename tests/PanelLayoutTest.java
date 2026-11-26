@@ -181,9 +181,11 @@ public final class PanelLayoutTest {
     private static void toolbarIndicators() {
         float thorDensity = 369f / 160;
         PanelLayout thor = PanelLayout.create(1240 / thorDensity, 1025 / thorDensity, 1, 0,
-                false, 0, 0, true, false, true, true, true);
+                false, 0, 0, true, false, true, true, PanelLayout.Battery.ICON);
         near(thor.clock.centerY(), thor.settings.centerY(), "Thor clock stays on the first button row");
         near(thor.clock.centerX(), thor.width / 2, "Thor clock centers on the full panel");
+        near(thor.battery.left, 12, "Thor battery starts at the toolbar margin");
+        near(thor.title.left - thor.battery.right, 6, "title follows the compact battery without a percentage gutter");
         near(thor.battery.centerY(), thor.clock.centerY(), "Thor battery shares the clock row");
         for (int width : new int[]{320, 411, 620, 840, 1100}) {
             for (float font : new float[]{1, 1.3f, 2}) {
@@ -191,12 +193,12 @@ public final class PanelLayoutTest {
                     for (int mask = 0; mask < 4; mask++) {
                         boolean clock = (mask & 1) != 0, battery = (mask & 2) != 0;
                         PanelLayout p = PanelLayout.create(width, 480, font, mode, false, 0, 0,
-                                true, false, true, clock, battery);
+                                true, false, true, clock, battery ? PanelLayout.Battery.PERCENT : PanelLayout.Battery.HIDDEN);
                         if (p.settings.isEmpty()) continue;
                         check(!p.clock.isEmpty() == clock && !p.battery.isEmpty() == battery,
                                 "independently enabled indicators have geometry");
-                        if (clock) check(Math.abs(p.clock.centerX() - width / 2f) < .01f || Math.abs(p.clock.left - 12f)<.01f,
-                                "clock centers on the entire panel or aligns to its left margin");
+                        if (clock) near(p.clock.centerX(), width / 2f, "time uses the entire toolbar midpoint");
+                        if (battery) near(p.battery.left, 12, "battery always aligns to the toolbar margin");
                         for (PanelLayout.Rect r : new PanelLayout.Rect[]{p.clock, p.battery})
                             if (!r.isEmpty()) check(r.top <= p.settings.centerY() && r.bottom <= p.settings.bottom,
                                     "indicators stay on the first toolbar row");
