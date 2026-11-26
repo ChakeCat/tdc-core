@@ -179,6 +179,12 @@ public final class PanelLayoutTest {
     }
 
     private static void toolbarIndicators() {
+        float thorDensity = 369f / 160;
+        PanelLayout thor = PanelLayout.create(1240 / thorDensity, 1025 / thorDensity, 1, 0,
+                false, 0, 0, true, false, true, true, true);
+        near(thor.clock.centerY(), thor.settings.centerY(), "Thor clock stays on the first button row");
+        near(thor.clock.centerX(), thor.width / 2, "Thor clock centers on the full panel");
+        near(thor.battery.centerY(), thor.clock.centerY(), "Thor battery shares the clock row");
         for (int width : new int[]{320, 411, 620, 840, 1100}) {
             for (float font : new float[]{1, 1.3f, 2}) {
                 for (int mode = 0; mode < 3; mode++) {
@@ -186,10 +192,14 @@ public final class PanelLayoutTest {
                         boolean clock = (mask & 1) != 0, battery = (mask & 2) != 0;
                         PanelLayout p = PanelLayout.create(width, 480, font, mode, false, 0, 0,
                                 true, false, true, clock, battery);
-                        if (p.title.isEmpty()) continue;
+                        if (p.settings.isEmpty()) continue;
                         check(!p.clock.isEmpty() == clock && !p.battery.isEmpty() == battery,
                                 "independently enabled indicators have geometry");
-                        if (clock) near(p.clock.centerX(), width / 2f, "clock centers on the entire panel");
+                        if (clock) check(Math.abs(p.clock.centerX() - width / 2f) < .01f || Math.abs(p.clock.left - 12f)<.01f,
+                                "clock centers on the entire panel or aligns to its left margin");
+                        for (PanelLayout.Rect r : new PanelLayout.Rect[]{p.clock, p.battery})
+                            if (!r.isEmpty()) check(r.top <= p.settings.centerY() && r.bottom <= p.settings.bottom,
+                                    "indicators stay on the first toolbar row");
                         if (clock && battery) check(!overlaps(p.clock, p.battery), "battery clears the clock");
                         for (PanelLayout.Rect indicator : new PanelLayout.Rect[]{p.clock, p.battery}) {
                             if (indicator.isEmpty()) continue;

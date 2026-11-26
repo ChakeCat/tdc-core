@@ -321,30 +321,74 @@ final class PanelLayout {
             float icon = Math.max(headerTarget, 2 * 14f * fontScale + 12f);
             float pickerWidth = mode == 1 ? 0 : headerTarget + gap;
             float controls = singleScreen ? 0 : headerTarget + pickerWidth;
-            if (available < (hasGamepad ? 3 : 2) * (icon + gap) + 50 || height < MARGIN * 2 + headerTarget)
+            if (available <= 0 || height < MARGIN * 2 + headerTarget)
                 return new PanelLayout(this);
-            float right = width - MARGIN;
-            exit = new Rect(right - icon, MARGIN, right, MARGIN + headerTarget);
-            right = exit.left - gap;
-            settings = new Rect(right - icon, MARGIN, right, MARGIN + headerTarget);
-            right = settings.left - gap;
-            float rowWidth = right - MARGIN - (hasGamepad ? icon + gap : 0);
+            float rowWidth = available - (hasGamepad ? 3 : 2) * (icon + gap);
             boolean inlineOption = rowWidth >= 104 + gap + controls;
             boolean inlineTabs = variant == Variant.WIDE_SHORT &&
                     rowWidth >= 104 + 2 * (icon + gap) + controls + gap * 2;
+            float headerEnd = MARGIN + rowWidth - (inlineOption && controls > 0 ? controls + gap : 0);
+            boolean hideTitle = false, separateButtons = false;
+            if (showClock || showBattery) {
+                float timeWidth = showClock ? Math.min(62 * fontScale, available * .52f) : 0;
+                float spacing = showClock && showBattery ? gap : 0;
+                float batteryWidth = showBattery ? Math.min(55 * fontScale,
+                        showClock ? Math.max(0, (available - timeWidth) / 2 - spacing) : available) : 0;
+                float timeLeft = (width - timeWidth) / 2;
+                float batteryLeft = showClock ? timeLeft + timeWidth + spacing : (width - batteryWidth) / 2;
+                if (showClock && showBattery && batteryLeft + batteryWidth > headerEnd
+                        && timeLeft + timeWidth <= headerEnd && timeLeft - spacing - batteryWidth >= MARGIN + 54 + gap)
+                    batteryLeft = timeLeft - spacing - batteryWidth;
+                float groupLeft = showClock ? Math.min(timeLeft, batteryLeft) : batteryLeft;
+                float groupRight = Math.max(showClock ? timeLeft + timeWidth : 0,
+                        showBattery ? batteryLeft + batteryWidth : 0);
+                if (groupRight <= headerEnd && groupLeft >= MARGIN + 54 + gap) {
+                    headerEnd = groupLeft - gap;
+                    inlineTabs &= headerEnd >= MARGIN + 104 + 2 * (icon + gap);
+                } else if (timeWidth + spacing + batteryWidth <= headerEnd - MARGIN) {
+                    hideTitle = true;
+                    inlineTabs = false;
+                    timeLeft = MARGIN;
+                    batteryLeft = MARGIN + timeWidth + spacing;
+                } else {
+                    separateButtons = true;
+                    inlineTabs = false;
+                    inlineOption = rowWidth >= controls;
+                    headerEnd = groupLeft - gap;
+                }
+                float rowHeight = hideTitle ? headerTarget / 2 : headerTarget;
+                float band = Math.min(rowHeight, 22 * fontScale);
+                float y = MARGIN + (rowHeight - band) / 2;
+                if (showClock)
+                    clock = new Rect(timeLeft, y, timeLeft + timeWidth, y + band);
+                if (showBattery)
+                    battery = new Rect(batteryLeft, y, batteryLeft + batteryWidth, y + band);
+            }
+            float halfRow = MARGIN + headerTarget / 2;
+            if (!hideTitle)
+                title = new Rect(MARGIN, MARGIN, inlineTabs ? MARGIN + 104 : headerEnd, halfRow);
+            status = new Rect(MARGIN, halfRow, inlineTabs ? MARGIN + 104 : headerEnd, MARGIN + headerTarget);
+            float buttonTop = separateButtons ? MARGIN + headerTarget + gap : MARGIN;
+            if (rowWidth < (separateButtons ? 0 : 50) || buttonTop + headerTarget > height - MARGIN)
+                return new PanelLayout(this);
+            float right = width - MARGIN;
+            exit = new Rect(right - icon, buttonTop, right, buttonTop + headerTarget);
+            right = exit.left - gap;
+            settings = new Rect(right - icon, buttonTop, right, buttonTop + headerTarget);
+            right = settings.left - gap;
             boolean gamepadFirst = hasGamepad && inlineOption && !singleScreen;
             if (gamepadFirst) {
-                imeButton = new Rect(right - headerTarget, MARGIN, right, MARGIN + headerTarget);
+                imeButton = new Rect(right - headerTarget, buttonTop, right, buttonTop + headerTarget);
                 right = imeButton.left - gap;
                 controls = icon + pickerWidth;
             } else if (hasGamepad) {
-                gamepad = new Rect(right - icon, MARGIN, right, MARGIN + headerTarget);
+                gamepad = new Rect(right - icon, buttonTop, right, buttonTop + headerTarget);
                 right = gamepad.left - gap;
             }
-            float top = MARGIN + headerTarget + gap;
+            float top = buttonTop + headerTarget + gap;
             if (!inlineOption && controls > 0 && top + headerTarget > height - MARGIN)
                 return new PanelLayout(this);
-            float controlY = inlineOption ? MARGIN : top;
+            float controlY = inlineOption ? buttonTop : top;
             if (controls > 0) {
                 float end = inlineOption ? right : width - MARGIN;
                 float left = inlineOption ? end - controls : (width - controls) / 2;
@@ -353,7 +397,7 @@ final class PanelLayout {
                     if (mode != 1)
                         option = new Rect(gamepad.right + gap, controlY, end, controlY + headerTarget);
                 } else {
-                    // On a wrapped Thor toolbar the gamepad stays on the first row.
+                    // Keep the gamepad with settings when the input controls wrap.
                     boolean pickerFirst = hasGamepad && mode != 1;
                     float imeLeft = pickerFirst ? left + pickerWidth : left;
                     imeButton = new Rect(imeLeft, controlY, imeLeft + headerTarget, controlY + headerTarget);
@@ -367,39 +411,6 @@ final class PanelLayout {
                 else
                     top += headerTarget + gap;
             }
-            float headerEnd = right;
-            if (showClock || showBattery) {
-                float center = width / 2;
-                float clockWidth = showClock ? Math.min(84 * fontScale, available * .52f) : 0;
-                float batteryWidth = showBattery ? Math.min(55 * fontScale,
-                        showClock ? (available - clockWidth) / 2 - gap : available) : 0;
-                float clockLeft = center - clockWidth / 2;
-                float batteryLeft = showClock ? center + clockWidth / 2 + gap : center - batteryWidth / 2;
-                if (showClock && showBattery && batteryLeft + batteryWidth + gap > right
-                        && center + clockWidth / 2 + gap <= right && clockLeft - batteryWidth - gap >= MARGIN + 54 + gap)
-                    batteryLeft = clockLeft - gap - batteryWidth;
-                float groupLeft = showClock && showBattery ? Math.min(clockLeft, batteryLeft)
-                        : showClock ? clockLeft : batteryLeft;
-                float groupRight = Math.max(showClock ? center + clockWidth / 2 : 0,
-                        showBattery ? batteryLeft + batteryWidth : 0);
-                boolean inline = groupRight + gap <= right && groupLeft >= MARGIN + 54 + gap;
-                float band = Math.min(headerTarget, 22 * fontScale);
-                float y = inline ? MARGIN + (headerTarget - band) / 2 : top;
-                if (inline || y + band <= height - MARGIN) {
-                    if (showClock)
-                        clock = new Rect(clockLeft, y, clockLeft + clockWidth, y + band);
-                    if (showBattery)
-                        battery = new Rect(batteryLeft, y, batteryLeft + batteryWidth, y + band);
-                    if (inline) {
-                        headerEnd = groupLeft - gap;
-                        inlineTabs &= headerEnd >= MARGIN + 104 + 2 * (icon + gap);
-                    } else
-                        top += band + gap;
-                }
-            }
-            title = new Rect(MARGIN, MARGIN, inlineTabs ? MARGIN + 104 : headerEnd,
-                    MARGIN + headerTarget / 2);
-            status = new Rect(MARGIN, title.bottom, title.right, MARGIN + headerTarget);
             if (inlineTabs) {
                 float left = title.right + gap;
                 modes = row(left, MARGIN, headerEnd - left, headerTarget, 2);
