@@ -15,6 +15,10 @@ public final class InteractionTest {
     private static final class Mouse implements TouchpadGesture.Output {
         final List<String> buttons=new ArrayList<>();float dx,dy,wheel,horizontal;boolean dragging;
         final TouchpadGesture pad=new TouchpadGesture(10,this);
+        final List<Float> scales=new ArrayList<>();
+        final List<Boolean> switches=new ArrayList<>();
+        public void pinch(float scale){scales.add(scale);}
+        public void switchWindow(boolean forward){switches.add(forward);}
         public void move(float x,float y){dx+=x;dy+=y;}
         public void scroll(float x,float y){horizontal+=x;wheel+=y;}
         public void button(int b,boolean down){buttons.add(b+(down?"D":"U"));}
@@ -82,6 +86,30 @@ public final class InteractionTest {
         equal(m.buttons,"1D","1U");check(!m.dragging,"second finger releases drag without a stray right click");
         m=new Mouse();m.pad.down(0,10,10,0,1);m.pad.update(99,500,900);m.pad.finishMove();
         check(m.dx==0&&m.wheel==0,"a finger holding a separate mouse button is not part of the pad gesture");
+    }
+    private static void multitouchTests(){
+        Mouse m=new Mouse();
+        m.pad.down(9,100,120,0,1);m.pad.down(4,200,120,5,1);
+        m.pad.update(9,80,124);m.pad.update(4,220,124);m.pad.finishMove();
+        m.pad.update(9,120,122);m.pad.update(4,180,122);m.pad.finishMove();
+        m.pad.up(4,90);m.pad.up(9,95);
+        check(m.scales.equals(Arrays.asList(-2f,1.4f,0.6f,0f))&&m.buttons.isEmpty()
+                &&m.horizontal==0&&m.wheel==0,"pinch tracks distance both ways without scrolling or clicking");
+        for(int direction:new int[]{-1,1}){
+            m=new Mouse();
+            for(int i=0;i<3;i++)m.pad.down(i,100+50*i,150,i,1);
+            for(int i=0;i<3;i++)m.pad.update(i,100+50*i+direction*90,155);
+            m.pad.finishMove();m.pad.finishMove();m.pad.up(1,100);
+            m.pad.update(0,450,310);m.pad.finishMove();m.pad.up(0,110);m.pad.up(2,120);
+            check(m.switches.equals(Arrays.asList(direction<0))&&m.buttons.isEmpty()
+                    &&m.horizontal==0&&m.wheel==0,"three parallel fingers switch once without scroll on lift");
+        }
+        m=new Mouse();for(int i=0;i<3;i++)m.pad.down(i,100+50*i,150,i,1);
+        m.pad.update(0,490,150);m.pad.finishMove();m.pad.up(0,50);m.pad.up(1,60);m.pad.up(2,70);
+        check(m.switches.isEmpty()&&m.buttons.isEmpty(),"one moving finger cannot switch or right-click");
+        m=new Mouse();m.pad.down(0,10,40,0,1);m.pad.down(1,110,40,5,1);
+        m.pad.update(1,175,40);m.pad.finishMove();m.pad.cancel();
+        check(m.scales.equals(Arrays.asList(-2f,1.65f,-1f))&&m.buttons.isEmpty(),"cancel terminates a pinch");
     }
     private static void modifierTests(){
         for(int code:new int[]{59,113,57,117}){
@@ -512,5 +540,5 @@ public final class InteractionTest {
         check(!InputRoutePolicy.explicitExternalChoice(null, beta),
                 "unavailable input method is not a manual beta choice");
     }
-    public static void main(String[] args){padTests();modifierTests();imeWindowTests();imeFloatingCompositionTests();imeHorizontalBoundsTests();imeConnectionTests();android16ImeTests();routeTests();dockVisibilityTests();setupTests();deviceIdentityTests();System.out.println("Passed "+checks+" interaction checks");}
+    public static void main(String[] args){padTests();multitouchTests();modifierTests();imeWindowTests();imeFloatingCompositionTests();imeHorizontalBoundsTests();imeConnectionTests();android16ImeTests();routeTests();dockVisibilityTests();setupTests();deviceIdentityTests();System.out.println("Passed "+checks+" interaction checks");}
 }
