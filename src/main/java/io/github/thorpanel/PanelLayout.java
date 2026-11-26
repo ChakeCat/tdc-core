@@ -317,13 +317,19 @@ final class PanelLayout {
             right = exit.left - gap;
             settings = new Rect(right - icon, MARGIN, right, MARGIN + headerTarget);
             right = settings.left - gap;
-            if (hasGamepad) {
+            float rowWidth = right - MARGIN - (hasGamepad ? icon + gap : 0);
+            boolean inlineOption = rowWidth >= 104 + gap + controls;
+            boolean inlineTabs = variant == Variant.WIDE_SHORT &&
+                    rowWidth >= 104 + 2 * (icon + gap) + controls + gap * 2;
+            boolean gamepadFirst = hasGamepad && inlineOption && !singleScreen;
+            if (gamepadFirst) {
+                imeButton = new Rect(right - headerTarget, MARGIN, right, MARGIN + headerTarget);
+                right = imeButton.left - gap;
+                controls = icon + pickerWidth;
+            } else if (hasGamepad) {
                 gamepad = new Rect(right - icon, MARGIN, right, MARGIN + headerTarget);
                 right = gamepad.left - gap;
             }
-            boolean inlineTabs = variant == Variant.WIDE_SHORT &&
-                    right - MARGIN >= 104 + 2 * (icon + gap) + controls + gap * 2;
-            boolean inlineOption = right - MARGIN >= 104 + gap + controls;
             float top = MARGIN + headerTarget + gap;
             if (!inlineOption && controls > 0 && top + headerTarget > height - MARGIN)
                 return new PanelLayout(this);
@@ -331,9 +337,20 @@ final class PanelLayout {
             if (controls > 0) {
                 float end = inlineOption ? right : width - MARGIN;
                 float left = inlineOption ? end - controls : (width - controls) / 2;
-                imeButton = new Rect(left, controlY, left + headerTarget, controlY + headerTarget);
-                if (mode != 1)
-                    option = new Rect(imeButton.right + gap, controlY, left + controls, controlY + headerTarget);
+                if (gamepadFirst) {
+                    gamepad = new Rect(left, controlY, left + icon, controlY + headerTarget);
+                    if (mode != 1)
+                        option = new Rect(gamepad.right + gap, controlY, end, controlY + headerTarget);
+                } else {
+                    // On a wrapped Thor toolbar the gamepad stays on the first row.
+                    boolean pickerFirst = hasGamepad && mode != 1;
+                    float imeLeft = pickerFirst ? left + pickerWidth : left;
+                    imeButton = new Rect(imeLeft, controlY, imeLeft + headerTarget, controlY + headerTarget);
+                    if (mode != 1) {
+                        float pickerLeft = pickerFirst ? left : imeButton.right + gap;
+                        option = new Rect(pickerLeft, controlY, pickerLeft + headerTarget, controlY + headerTarget);
+                    }
+                }
                 if (inlineOption)
                     right = end - controls - gap;
                 else

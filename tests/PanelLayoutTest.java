@@ -265,7 +265,7 @@ public final class PanelLayoutTest {
                 "touchpad includes the temporary IME selector");
         check(thor.option.isEmpty(), "keyboard route uses only the input method icon");
         near(thor.imeButton.width(), thor.imeButton.height(), "keyboard route toggle is square");
-        near(thor.imeButton.right + 6, thor.gamepad.left, "input and gamepad controls share the top row");
+        near(thor.gamepad.right + 6, thor.imeButton.left, "gamepad precedes the keyboard route");
         near(thor.modes[0].left, 12, "Thor mode tabs start at the margin");
         near(thor.modes[1].right, thor.width - 12, "Thor mode tabs fill the row");
         for (int mode = 0; mode < 3; mode++) {
@@ -290,13 +290,14 @@ public final class PanelLayoutTest {
         check(thorEditor.usable && !thorEditor.pad.isEmpty(), "Thor input page keeps the touchpad while the keyboard is closed");
         near(thorEditor.option.width(), thorEditor.option.height(), "IME switcher has a square button");
         near(thorEditor.option.centerY(), thorEditor.gamepad.centerY(), "IME and gamepad buttons share the toolbar center");
-        near(thorEditor.imeButton.right + 6, thorEditor.option.left, "open icon sits left of the IME selector");
+        near(thorEditor.gamepad.right + 6, thorEditor.option.left, "gamepad sits left of the IME selector");
+        near(thorEditor.option.right + 6, thorEditor.imeButton.left, "open icon sits right of the IME selector");
         near(thorEditor.imeButton.width(), thorEditor.imeButton.height(), "keyboard toggle is a square icon");
         near(thorEditor.imeButton.left, thorIme.imeButton.left, "keyboard icon stays in place when opened");
         near(thorEditor.imeButton.top, thorIme.imeButton.top, "keyboard icon stays on its header row");
         near(thorEditor.pad.top, thorEditor.content.top, "touchpad uses the area below the mode tabs");
         check(thorIme.usable && thorIme.pad.isEmpty(), "open keyboard hides the Thor input touchpad");
-        near(thorIme.imeButton.right + 6, thorIme.option.left, "close-keyboard action sits beside the IME selector");
+        near(thorIme.option.right + 6, thorIme.imeButton.left, "close-keyboard action sits beside the IME selector");
         check(thorIme.imeButton.bottom <= thorIme.modes[0].top, "close-keyboard action shares the header row");
         geometry(thorIme);
         PanelLayout obscured = PanelLayout.create(thor.width, 152.5f, 1, 2, false, true, 0, 0);
