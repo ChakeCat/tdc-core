@@ -140,14 +140,14 @@ final class PanelLayout {
     static PanelLayout create(float widthDp, float heightDp, float fontScale, int mode,
             boolean imeVisible, int layer, int page, boolean commonKeys, boolean singleScreen, boolean hasGamepad) {
         return create(widthDp, heightDp, fontScale, mode, imeVisible, layer, page, commonKeys,
-                singleScreen, hasGamepad, false, Battery.HIDDEN);
+                singleScreen, hasGamepad, false, Battery.HIDDEN, 104);
     }
 
     static PanelLayout create(float widthDp, float heightDp, float fontScale, int mode,
             boolean imeVisible, int layer, int page, boolean commonKeys, boolean singleScreen,
-            boolean hasGamepad, boolean showClock, Battery batteryStyle) {
+            boolean hasGamepad, boolean showClock, Battery batteryStyle, float naturalTitleWidth) {
         return new Builder(widthDp, heightDp, fontScale, layer, commonKeys)
-                .build(mode, page, imeVisible, singleScreen, hasGamepad, showClock, batteryStyle);
+                .build(mode, page, imeVisible, singleScreen, hasGamepad, showClock, batteryStyle, naturalTitleWidth);
     }
 
     /** A stable geometry record for comparing a device's layout across changes. */
@@ -322,7 +322,7 @@ final class PanelLayout {
         }
 
         PanelLayout build(int mode, int requestedPage, boolean imeVisible, boolean singleScreen,
-                boolean hasGamepad, boolean showClock, Battery batteryStyle) {
+                boolean hasGamepad, boolean showClock, Battery batteryStyle, float naturalTitleWidth) {
             float available = width - MARGIN * 2;
             float icon = Math.max(headerTarget, 2 * 14f * fontScale + 12f);
             float pickerWidth = mode == 1 ? 0 : headerTarget + gap;
@@ -334,41 +334,40 @@ final class PanelLayout {
             boolean inlineTabs = variant == Variant.WIDE_SHORT &&
                     rowWidth >= 104 + 2 * (icon + gap) + controls + gap * 2;
             float headerEnd = MARGIN + rowWidth - (inlineOption && controls > 0 ? controls + gap : 0);
-            float textStart = MARGIN;
+            float halfRow = MARGIN + headerTarget / 2;
+            float tabStart = MARGIN + 104 + gap;
             boolean separateButtons = false;
             if (showClock || batteryStyle != Battery.HIDDEN) {
-                float timeWidth = showClock ? Math.min(62 * fontScale, available * .52f) : 0;
-                float timeLeft = (width - timeWidth) / 2;
-                float batterySpace = showClock ? Math.max(0, timeLeft - MARGIN - gap) : available;
-                float band = Math.min(headerTarget, 22 * fontScale);
-                float y = MARGIN + (headerTarget - band) / 2;
-                if (showClock)
-                    clock = new Rect(timeLeft, y, timeLeft + timeWidth, y + band);
-                if (batteryStyle != Battery.HIDDEN) {
-                    float batteryWidth = Math.min(batteryStyle.width * fontScale, batterySpace);
-                    battery = new Rect(MARGIN, y, MARGIN + batteryWidth, y + band);
-                    textStart = battery.right + gap;
+                if (showClock) {
+                    float timeWidth = Math.min(62 * fontScale, available * .52f);
+                    float y = MARGIN + (headerTarget - Math.min(headerTarget, 22 * fontScale)) / 2;
+                    clock = new Rect((width - timeWidth) / 2, y, (width + timeWidth) / 2, MARGIN + headerTarget - (y - MARGIN));
                 }
-                float indicatorsEnd = showClock ? clock.right : battery.right;
-                if (headerEnd < indicatorsEnd || (!showClock && headerEnd < textStart + 54)) {
+                float batteryWidth = batteryStyle.width * fontScale;
+                float firstRowEnd = showClock ? clock.right : MARGIN + 54 + gap + batteryWidth;
+                if (headerEnd < firstRowEnd) {
                     separateButtons = true;
                     inlineOption = rowWidth >= controls;
-                    headerEnd = width - MARGIN;
                     inlineTabs = false;
+                    headerEnd = width - MARGIN;
                 }
-                if (showClock) {
-                    // Keep the status legible when a large clock leaves little room on the left.
-                    if (clock.left - gap - textStart < 54 && headerEnd - clock.right - gap >= 54)
-                        textStart = clock.right + gap;
-                    else
-                        headerEnd = clock.left - gap;
+                if (showClock)
+                    headerEnd = clock.left - gap;
+                if (batteryStyle != Battery.HIDDEN) {
+                    batteryWidth = Math.min(batteryWidth, Math.max(0, headerEnd - MARGIN));
+                    float spaceForTitle = Math.max(0, headerEnd - MARGIN - batteryWidth - gap);
+                    float titleWidth = Math.min(dimension(naturalTitleWidth), spaceForTitle);
+                    title = new Rect(MARGIN, MARGIN, MARGIN + titleWidth, halfRow);
+                    float left = title.right + (titleWidth > 0 ? gap : 0);
+                    battery = new Rect(left, MARGIN, left + batteryWidth, halfRow);
+                    tabStart = Math.max(tabStart, battery.right + gap);
                 }
-                inlineTabs &= headerEnd >= textStart + 104 + 2 * (icon + gap);
+                inlineTabs &= headerEnd >= tabStart + 2 * icon + gap;
             }
-            float halfRow = MARGIN + headerTarget / 2;
-            float textEnd = inlineTabs ? textStart + 104 : headerEnd;
-            title = new Rect(textStart, MARGIN, textEnd, halfRow);
-            status = new Rect(textStart, halfRow, textEnd, MARGIN + headerTarget);
+            float statusEnd = inlineTabs ? tabStart - gap : headerEnd;
+            if (batteryStyle == Battery.HIDDEN)
+                title = new Rect(MARGIN, MARGIN, statusEnd, halfRow);
+            status = new Rect(MARGIN, halfRow, statusEnd, MARGIN + headerTarget);
             float buttonTop = separateButtons ? MARGIN + headerTarget + gap : MARGIN;
             if (rowWidth < (separateButtons ? 0 : 50) || buttonTop + headerTarget > height - MARGIN)
                 return new PanelLayout(this);
@@ -413,8 +412,7 @@ final class PanelLayout {
                     top += headerTarget + gap;
             }
             if (inlineTabs) {
-                float left = title.right + gap;
-                modes = row(left, MARGIN, headerEnd - left, headerTarget, 2);
+                modes = row(tabStart, MARGIN, headerEnd - tabStart, headerTarget, 2);
             } else {
                 modes = row(MARGIN, top, available, headerTarget, 2);
                 top += headerTarget + gap;

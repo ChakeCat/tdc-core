@@ -181,24 +181,25 @@ public final class PanelLayoutTest {
     private static void toolbarIndicators() {
         float thorDensity = 369f / 160;
         PanelLayout thor = PanelLayout.create(1240 / thorDensity, 1025 / thorDensity, 1, 0,
-                false, 0, 0, true, false, true, true, PanelLayout.Battery.ICON);
+                false, 0, 0, true, false, true, true, PanelLayout.Battery.ICON, 74.25f);
         near(thor.clock.centerY(), thor.settings.centerY(), "Thor clock stays on the first button row");
         near(thor.clock.centerX(), thor.width / 2, "Thor clock centers on the full panel");
-        near(thor.battery.left, 12, "Thor battery starts at the toolbar margin");
-        near(thor.title.left - thor.battery.right, 6, "title follows the compact battery without a percentage gutter");
-        near(thor.battery.centerY(), thor.clock.centerY(), "Thor battery shares the clock row");
+        near(thor.battery.left, 12 + 74.25f + 6, "battery follows the measured title advance, independent of free space");
+        near(thor.battery.centerY(), thor.title.centerY(), "battery vertically centers on the title");
+        near(thor.status.left, thor.title.left, "status and title have the same leading edge");
         for (int width : new int[]{320, 411, 620, 840, 1100}) {
             for (float font : new float[]{1, 1.3f, 2}) {
                 for (int mode = 0; mode < 3; mode++) {
                     for (int mask = 0; mask < 4; mask++) {
                         boolean clock = (mask & 1) != 0, battery = (mask & 2) != 0;
                         PanelLayout p = PanelLayout.create(width, 480, font, mode, false, 0, 0,
-                                true, false, true, clock, battery ? PanelLayout.Battery.PERCENT : PanelLayout.Battery.HIDDEN);
+                                true, false, true, clock, battery ? PanelLayout.Battery.PERCENT : PanelLayout.Battery.HIDDEN, 74.25f * font);
                         if (p.settings.isEmpty()) continue;
                         check(!p.clock.isEmpty() == clock && !p.battery.isEmpty() == battery,
                                 "independently enabled indicators have geometry");
                         if (clock) near(p.clock.centerX(), width / 2f, "time uses the entire toolbar midpoint");
-                        if (battery) near(p.battery.left, 12, "battery always aligns to the toolbar margin");
+                        if (battery && !p.title.isEmpty()) near(p.battery.left, p.title.right + 6,
+                                "battery immediately follows a full or truncated title");
                         for (PanelLayout.Rect r : new PanelLayout.Rect[]{p.clock, p.battery})
                             if (!r.isEmpty()) check(r.top <= p.settings.centerY() && r.bottom <= p.settings.bottom,
                                     "indicators stay on the first toolbar row");
