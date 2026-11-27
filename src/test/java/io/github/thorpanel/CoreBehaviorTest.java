@@ -11,6 +11,21 @@ public final class CoreBehaviorTest {
     private static final String[] NO_ARGS = new String[0];
 
     @Test
+    public void pairedSetupKeepsServiceActionDuringProvisioning() {
+        SetupFlow.Snapshot snapshot = new SetupFlow.Snapshot();
+        snapshot.pairedCredentials = true;
+        snapshot.provisionIncomplete = true;
+        for (boolean manual : new boolean[]{false, true}) {
+            snapshot.connectionPort = manual ? 0 : 37001;
+            snapshot.manualPortMode = manual;
+            SetupFlow.Result result = SetupFlow.decide(snapshot);
+            org.junit.Assert.assertEquals(SetupFlow.Action.START_SERVICE, result.primary);
+            org.junit.Assert.assertTrue(result.showRecovery);
+            org.junit.Assert.assertEquals(manual, result.showManualPorts);
+        }
+    }
+
+    @Test
     public void interaction() {
         InteractionTest.main(NO_ARGS);
     }

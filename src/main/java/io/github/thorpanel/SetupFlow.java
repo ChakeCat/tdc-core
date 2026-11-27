@@ -156,22 +156,21 @@ final class SetupFlow {
         // ENABLE_WIRELESS
         Action primary = Action.OPEN_WIRELESS_SETTINGS;
         Action secondary = Action.NONE;
-        if (s.provisionIncomplete)
-            secondary = Action.VIEW_RECOVERY;
-        else if (needsManual) {
-            primary = s.pairedCredentials && !s.authInvalid ? Action.START_SERVICE
-                                                            : Action.ENTER_MANUAL_PORTS;
-            secondary = Action.RETRY_SEARCH;
-        } else if (s.pairedCredentials && s.connectionPort > 0 && !s.authInvalid)
+        if (canStartPairedService(s))
             primary = Action.START_SERVICE;
+        else if (needsManual)
+            primary = Action.ENTER_MANUAL_PORTS;
+        if (needsManual)
+            secondary = Action.RETRY_SEARCH;
         else if (s.shizukuRunning)
             secondary = Action.USE_SHIZUKU;
-        else if (s.searchTimedOut || s.searchFailed) {
-            secondary = Action.ENTER_MANUAL_PORTS;
-            primary = Action.RETRY_SEARCH;
-        }
         return new Result(Page.ENABLE_WIRELESS, stepOf(s, Page.ENABLE_WIRELESS), stepCount(s),
                 primary, secondary, needsManual, false, s.provisionIncomplete, false, false);
+    }
+
+    static boolean canStartPairedService(Snapshot s) {
+        return s.pairedCredentials && !s.authInvalid
+                && (s.connectionPort > 0 || s.manualPortMode || s.searchTimedOut || s.searchFailed);
     }
 
     private static Page connectionPage(Snapshot s) {
